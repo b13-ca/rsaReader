@@ -47,6 +47,9 @@
       <_UtcAssemblyAttribute Include="System.Reflection.AssemblyInformationalVersionAttribute">
         <_Parameter1>$(Version)</_Parameter1>
       </_UtcAssemblyAttribute>
+      <_UtcAssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+        <_Parameter1>windows</_Parameter1>
+      </_UtcAssemblyAttribute>
     </ItemGroup>
     <WriteCodeFragment AssemblyAttributes="@(_UtcAssemblyAttribute)" Language="$(Language)" OutputFile="$(_InfoFile)">
       <Output TaskParameter="OutputFile" ItemName="Compile" />

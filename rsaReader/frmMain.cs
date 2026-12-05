@@ -326,7 +326,7 @@ public partial class FormMain : Form {
         _keptPreviewCaret = -1;
         _documentPath = path;
         btnSave.Enabled = false;
-        Text = "rsaReader - " + Path.GetFileName(path);
+        AppEx.SetTitleName(this, $" - [{Path.GetFileName(path)}]");
     }
 
     private void btnMode_Click(object sender, EventArgs e) {
