@@ -408,7 +408,7 @@ public partial class FormMain : Form {
     private void ApplyMode() {
         pnlTools.Enabled = true;
         rtbPreview.ReadOnly = false;
-        btnMode.Text = _mode == ViewMode.Edit ? "Preview" : "Edit";
+        btnMode.Text = _mode == ViewMode.Edit ? "Edit" : "Preview";
     }
 
     private void pnlTools_Paint(object sender, PaintEventArgs e) {

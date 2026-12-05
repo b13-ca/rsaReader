@@ -113,7 +113,7 @@ partial class FormMain {
         this.btnMode.Name = "btnMode";
         this.btnMode.Size = new Size(96, 28);
         this.btnMode.TabIndex = 0;
-        this.btnMode.Text = "Preview";
+        this.btnMode.Text = "Edit";
         this.btnMode.UseVisualStyleBackColor = true;
         this.btnMode.Click += this.btnMode_Click;
         // 
