@@ -8,7 +8,52 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PlatformTarget>x64</PlatformTarget>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
+
+  <Target Name="SetUtcVersion" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_UtcYear>$([System.DateTime]::UtcNow.Year)</_UtcYear>
+      <_UtcMonth>$([System.DateTime]::UtcNow.Month)</_UtcMonth>
+      <_UtcDay>$([System.DateTime]::UtcNow.Day)</_UtcDay>
+      <_UtcStamp>$(_UtcYear).$(_UtcMonth).$(_UtcDay)</_UtcStamp>
+      <_VersionFile>$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', 'build.version'))</_VersionFile>
+      <_InfoFile>$([System.IO.Path]::Combine('$(IntermediateOutputPath)', 'UtcAssemblyInfo.cs'))</_InfoFile>
+    </PropertyGroup>
+    <PropertyGroup Condition="Exists('$(_VersionFile)')">
+      <_Last>$([System.IO.File]::ReadAllText('$(_VersionFile)').Trim())</_Last>
+      <_Dot>$(_Last.LastIndexOf('.'))</_Dot>
+      <_LastDate Condition="'$(_Dot)' != '-1'">$(_Last.Substring(0, $(_Dot)))</_LastDate>
+      <_LastRev Condition="'$(_Dot)' != '-1'">$(_Last.Substring($([MSBuild]::Add($(_Dot), 1))))</_LastRev>
+    </PropertyGroup>
+    <PropertyGroup>
+      <_Revision Condition="'$(DesignTimeBuild)' != 'true' AND '$(_LastDate)' == '$(_UtcStamp)' AND '$(_LastRev)' != ''">$([MSBuild]::Add($(_LastRev), 1))</_Revision>
+      <_Revision Condition="'$(DesignTimeBuild)' == 'true' AND '$(_LastDate)' == '$(_UtcStamp)' AND '$(_LastRev)' != ''">$(_LastRev)</_Revision>
+      <_Revision Condition="'$(_Revision)' == ''">0</_Revision>
+      <Version>$(_UtcStamp).$(_Revision)</Version>
+      <AssemblyVersion>$(Version)</AssemblyVersion>
+      <FileVersion>$(Version)</FileVersion>
+      <InformationalVersion>$(Version)</InformationalVersion>
+    </PropertyGroup>
+    <ItemGroup>
+      <Compile Remove="$(_InfoFile)" />
+      <_UtcAssemblyAttribute Include="System.Reflection.AssemblyVersionAttribute">
+        <_Parameter1>$(Version)</_Parameter1>
+      </_UtcAssemblyAttribute>
+      <_UtcAssemblyAttribute Include="System.Reflection.AssemblyFileVersionAttribute">
+        <_Parameter1>$(Version)</_Parameter1>
+      </_UtcAssemblyAttribute>
+      <_UtcAssemblyAttribute Include="System.Reflection.AssemblyInformationalVersionAttribute">
+        <_Parameter1>$(Version)</_Parameter1>
+      </_UtcAssemblyAttribute>
+    </ItemGroup>
+    <WriteCodeFragment AssemblyAttributes="@(_UtcAssemblyAttribute)" Language="$(Language)" OutputFile="$(_InfoFile)">
+      <Output TaskParameter="OutputFile" ItemName="Compile" />
+      <Output TaskParameter="OutputFile" ItemName="FileWrites" />
+    </WriteCodeFragment>
+    <WriteLinesToFile File="$(_VersionFile)" Lines="$(Version)" Overwrite="true" Condition="'$(DesignTimeBuild)' != 'true'" />
+  </Target>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <SelfContained>true</SelfContained>

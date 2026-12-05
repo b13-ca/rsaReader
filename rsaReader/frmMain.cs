@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using b13;
 
 namespace rsaReader;
 
@@ -37,6 +38,8 @@ public partial class FormMain : Form {
 
     public FormMain(string? documentPath, string? data, string? keyHex, string? aesKeyHex) {
         InitializeComponent();
+
+        AppEx.SetTitleName(this);
         AttachTitleRules();
         if (!string.IsNullOrWhiteSpace(documentPath) && data is not null) {
             _keyHex = keyHex;
