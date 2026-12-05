@@ -39,22 +39,157 @@ internal static class RichMarkdown {
         return _map.ControlCaret(actualText ?? "", markdownIndex);
     }
 
-    public static bool TryLinkBefore(string? textBefore, out string url) {
+    public static bool TryNearestHttps(string? value, out string url) {
         url = "";
-        if (string.IsNullOrEmpty(textBefore))
+        if (string.IsNullOrEmpty(value))
             return false;
-        var marker = textBefore.LastIndexOf("lnk:", StringComparison.Ordinal);
-        if (marker < 0)
+        var link = value.LastIndexOf("HYPERLINK", StringComparison.OrdinalIgnoreCase);
+        var marker = value.LastIndexOf("lnk:", StringComparison.Ordinal);
+        if (link < 0 && marker < 0)
             return false;
-        try {
-            var decoded = Encoding.UTF8.GetString(Convert.FromBase64String(textBefore[(marker + 4)..].Trim()));
+        if (link > marker && TryHttpsUrl(value[link..], out url))
+            return true;
+        if (marker >= 0 && TryHttpsUrl(value[marker..], out url))
+            return true;
+        return link >= 0 && TryHttpsUrl(value[link..], out url);
+    }
+
+    public static bool TryHttpsUrl(string? value, out string url) {
+        url = "";
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+        if (TryHyperlinkTarget(value, out url))
+            return true;
+        if (TryMarkerUrl(value, out url))
+            return true;
+        var trimmed = value.Trim().Trim('"');
+        return IsHttps(trimmed, out url);
+    }
+
+    private static bool TryHyperlinkTarget(string value, out string url) {
+        url = "";
+        var search = 0;
+        while (search < value.Length) {
+            var at = value.IndexOf("HYPERLINK", search, StringComparison.OrdinalIgnoreCase);
+            if (at < 0)
+                return false;
+            var i = at + 9;
+            while (i < value.Length && value[i] == ' ')
+                i++;
+            if (i >= value.Length)
+                return false;
+            string raw;
+            if (value[i] == '"') {
+                var end = value.IndexOf('"', i + 1);
+                if (end < 0)
+                    return false;
+                raw = value[(i + 1)..end];
+                search = end + 1;
+            }
+            else {
+                var end = i;
+                while (end < value.Length && !char.IsWhiteSpace(value[end]) && value[end] != '}' && value[end] != '\\')
+                    end++;
+                raw = value[i..end];
+                search = Math.Max(end, i + 1);
+            }
+            if (IsHttps(UnescapeRtf(raw).Trim(), out url))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool TryMarkerUrl(string value, out string url) {
+        url = "";
+        var search = 0;
+        while (search < value.Length) {
+            var at = value.IndexOf("lnk:", search, StringComparison.Ordinal);
+            if (at < 0)
+                return false;
+            if (TryPayload(value[(at + 4)..], out url))
+                return true;
+            search = at + 4;
+        }
+        return false;
+    }
+
+    private static bool TryPayload(string payload, out string url) {
+        url = "";
+        var max = 0;
+        while (max < payload.Length && IsBase64Char(payload[max]))
+            max++;
+        for (var len = max - (max % 4); len >= 4; len -= 4) {
+            string decoded;
+            try {
+                decoded = Encoding.UTF8.GetString(Convert.FromBase64String(payload[..len]));
+            }
+            catch (FormatException) {
+                continue;
+            }
             var split = decoded.Split('\n', 2);
-            url = split.Length > 1 ? split[1] : "";
-            return url.Length > 0;
+            if (split.Length < 2 || !IsHttps(split[1].Trim(), out var target))
+                continue;
+            var rest = payload[len..];
+            var label = split[0];
+            if (rest.Contains('\n') || rest.Contains('\r'))
+                continue;
+            if (rest.Length > 0 && label.Length > 0 && !label.StartsWith(rest, StringComparison.Ordinal) && !rest.StartsWith(label, StringComparison.Ordinal))
+                continue;
+            if (label.Length > 0 && rest.Length > label.Length)
+                continue;
+            url = target;
+            return true;
         }
-        catch (FormatException) {
+        return false;
+    }
+
+    private static bool IsBase64Char(char c) {
+        return c is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '+' or '/' or '=';
+    }
+
+    private static string UnescapeRtf(string value) {
+        var result = new StringBuilder(value.Length);
+        for (var i = 0; i < value.Length; i++) {
+            if (value[i] != '\\' || i + 1 >= value.Length) {
+                result.Append(value[i]);
+                continue;
+            }
+            var next = value[++i];
+            if (next is '\\' or '{' or '}') {
+                result.Append(next);
+                continue;
+            }
+            if (next != 'u') {
+                result.Append(next);
+                continue;
+            }
+            var sign = 1;
+            var j = i + 1;
+            if (j < value.Length && value[j] == '-') {
+                sign = -1;
+                j++;
+            }
+            var start = j;
+            while (j < value.Length && char.IsDigit(value[j]) && j - start < 6)
+                j++;
+            if (j == start || !short.TryParse(value[start..j], out var code))
+                continue;
+            result.Append((char)(sign * code));
+            i = j - 1;
+            if (i + 1 < value.Length && value[i + 1] == '?')
+                i++;
+        }
+        return result.ToString();
+    }
+
+    private static bool IsHttps(string value, out string url) {
+        url = "";
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
             return false;
-        }
+        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            return false;
+        url = uri.AbsoluteUri;
+        return true;
     }
 
     private static string BuildRtf(string? markdown, bool dark) {

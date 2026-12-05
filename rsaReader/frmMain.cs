@@ -1020,23 +1020,34 @@ public partial class FormMain : Form {
     }
 
     private void rtbPreview_LinkClicked(object sender, LinkClickedEventArgs e) {
-        if (_mode != ViewMode.Real)
+        if (_mode != ViewMode.Real || !TryPreviewLink(e, out var url))
             return;
-        var url = e.LinkText ?? "";
-        var text = rtbPreview.Text ?? "";
-        if (e.LinkStart >= 0 && e.LinkStart <= text.Length && RichMarkdown.TryLinkBefore(text[..e.LinkStart], out var marked))
-            url = marked;
         OpenLink(url);
     }
 
+    private bool TryPreviewLink(LinkClickedEventArgs e, out string url) {
+        if (RichMarkdown.TryHttpsUrl(e.LinkText, out url))
+            return true;
+        var text = rtbPreview.Text ?? "";
+        var start = Math.Clamp(e.LinkStart, 0, text.Length);
+        var end = Math.Clamp(e.LinkStart + Math.Max(0, e.LinkLength), start, text.Length);
+        if (start > 0 && RichMarkdown.TryNearestHttps(text[..start], out url))
+            return true;
+        if (end > start && RichMarkdown.TryHttpsUrl(text[start..end], out url))
+            return true;
+        if (e.LinkLength <= 0)
+            return false;
+        var selStart = rtbPreview.SelectionStart;
+        var selLength = rtbPreview.SelectionLength;
+        rtbPreview.Select(e.LinkStart, e.LinkLength);
+        var rtf = rtbPreview.SelectedRtf;
+        rtbPreview.Select(selStart, selLength);
+        return RichMarkdown.TryHttpsUrl(rtf, out url);
+    }
+
     private void OpenLink(string url) {
-        url = url.Trim();
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
-            return;
-        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-            return;
         try {
-            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
         }
         catch (Exception ex) {
             MessageBox.Show(this, ex.Message, "rsaReader");
