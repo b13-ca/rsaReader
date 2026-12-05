@@ -1033,8 +1033,7 @@ public partial class FormMain : Form {
         url = url.Trim();
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
             return;
-        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
             return;
         try {
             Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
