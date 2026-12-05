@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using b13;
 
@@ -1016,6 +1017,31 @@ public partial class FormMain : Form {
             ? RichMarkdown.ImageRtf(picked.Value.Definition, picked.Value.Url, _dark)
             : RichMarkdown.LinkRtf(picked.Value.Definition, picked.Value.Url);
         rtbPreview.SelectedRtf = snippet;
+    }
+
+    private void rtbPreview_LinkClicked(object sender, LinkClickedEventArgs e) {
+        if (_mode != ViewMode.Real)
+            return;
+        var url = e.LinkText ?? "";
+        var text = rtbPreview.Text ?? "";
+        if (e.LinkStart >= 0 && e.LinkStart <= text.Length && RichMarkdown.TryLinkBefore(text[..e.LinkStart], out var marked))
+            url = marked;
+        OpenLink(url);
+    }
+
+    private void OpenLink(string url) {
+        url = url.Trim();
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            return;
+        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            return;
+        try {
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception ex) {
+            MessageBox.Show(this, ex.Message, "rsaReader");
+        }
     }
 
     private void rtbPreview_KeyDown(object sender, KeyEventArgs e) {

@@ -39,6 +39,24 @@ internal static class RichMarkdown {
         return _map.ControlCaret(actualText ?? "", markdownIndex);
     }
 
+    public static bool TryLinkBefore(string? textBefore, out string url) {
+        url = "";
+        if (string.IsNullOrEmpty(textBefore))
+            return false;
+        var marker = textBefore.LastIndexOf("lnk:", StringComparison.Ordinal);
+        if (marker < 0)
+            return false;
+        try {
+            var decoded = Encoding.UTF8.GetString(Convert.FromBase64String(textBefore[(marker + 4)..].Trim()));
+            var split = decoded.Split('\n', 2);
+            url = split.Length > 1 ? split[1] : "";
+            return url.Length > 0;
+        }
+        catch (FormatException) {
+            return false;
+        }
+    }
+
     private static string BuildRtf(string? markdown, bool dark) {
         var text = markdown ?? "";
         _note = text;

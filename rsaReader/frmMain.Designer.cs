@@ -255,6 +255,7 @@ partial class FormMain {
         this.rtbPreview.Text = "";
         this.rtbPreview.WordWrap = false;
         this.rtbPreview.KeyDown += this.rtbPreview_KeyDown;
+        this.rtbPreview.LinkClicked += this.rtbPreview_LinkClicked;
         this.rtbPreview.TextChanged += this.rtbPreview_TextChanged;
         // 
         // FormMain
